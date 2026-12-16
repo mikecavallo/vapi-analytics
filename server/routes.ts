@@ -647,7 +647,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Verify password
-      const isPlainPassword = user.password === password;
+      // Legacy plaintext support only applies to rows that are NOT bcrypt hashes;
+      // otherwise submitting the stored hash itself would authenticate ("pass-the-hash").
+      const storedIsBcryptHash = /^\$2[aby]\$\d{2}\$/.test(user.password);
+      const isPlainPassword = !storedIsBcryptHash && user.password === password;
       const isValidHashedPassword = await verifyPassword(password, user.password);
 
       if (!isPlainPassword && !isValidHashedPassword) {
@@ -1437,7 +1440,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Fetch transcripts for analysis
       const transcriptPromises = transcriptIds.slice(0, 10).map(async (callId: string) => {
         try {
-          const response = await fetch(`https://api.vapi.ai/call/${callId}`, {
+          const response = await fetch(`https://api.vapi.ai/call/${encodeURIComponent(String(callId))}`, {
             method: "GET",
             headers: {
               "Authorization": `Bearer ${vapiApiKey}`,
@@ -2084,7 +2087,7 @@ Apply these specific settings and create a comprehensive assistant configuration
       }
 
       const { id } = req.params;
-      const response = await fetch(`https://api.vapi.ai/assistant/${id}`, {
+      const response = await fetch(`https://api.vapi.ai/assistant/${encodeURIComponent(id)}`, {
         method: "GET",
         headers: {
           "Authorization": `Bearer ${vapiApiKey}`,
@@ -2112,7 +2115,7 @@ Apply these specific settings and create a comprehensive assistant configuration
       }
 
       const { id } = req.params;
-      const response = await fetch(`https://api.vapi.ai/assistant/${id}`, {
+      const response = await fetch(`https://api.vapi.ai/assistant/${encodeURIComponent(id)}`, {
         method: "DELETE",
         headers: {
           "Authorization": `Bearer ${vapiApiKey}`,
@@ -2140,7 +2143,7 @@ Apply these specific settings and create a comprehensive assistant configuration
       }
 
       const { id } = req.params;
-      const response = await fetch(`https://api.vapi.ai/assistant/${id}`, {
+      const response = await fetch(`https://api.vapi.ai/assistant/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: {
           "Authorization": `Bearer ${vapiApiKey}`,
@@ -2535,7 +2538,7 @@ Generate a professional analysis in JSON format:
 
       // Fetch call details for conversation flow analysis
       const callPromises = callIds.map(async (callId: string) => {
-        const response = await fetch(`https://api.vapi.ai/call/${callId}`, {
+        const response = await fetch(`https://api.vapi.ai/call/${encodeURIComponent(String(callId))}`, {
           headers: { "Authorization": `Bearer ${vapiApiKey}` },
         });
         return response.ok ? response.json() : null;
@@ -2810,7 +2813,7 @@ Generate professional insights in JSON format:
 
         const transcriptPromises = callIds.slice(0, MAX_ANALYSIS_CALLS).map(async (callId: string) => {
           try {
-            const response = await fetch(`https://api.vapi.ai/call/${callId}`, {
+            const response = await fetch(`https://api.vapi.ai/call/${encodeURIComponent(String(callId))}`, {
               method: "GET",
               headers: {
                 "Authorization": `Bearer ${customer.vapiApiKey}`,
@@ -3041,7 +3044,12 @@ User question: ${query}`
 
         res.json({
           success: true,
-          account: updatedAccount,
+          account: updatedAccount && {
+            id: updatedAccount.id,
+            adAccountId: updatedAccount.adAccountId,
+            accountName: updatedAccount.accountName,
+            isActive: updatedAccount.isActive,
+          },
           message: "Facebook Ads account updated successfully"
         });
       } else {
@@ -3058,7 +3066,12 @@ User question: ${query}`
 
         res.json({
           success: true,
-          account: newAccount,
+          account: {
+            id: newAccount.id,
+            adAccountId: newAccount.adAccountId,
+            accountName: newAccount.accountName,
+            isActive: newAccount.isActive,
+          },
           message: "Facebook Ads account connected successfully"
         });
       }
@@ -3820,7 +3833,7 @@ async function fetchAssistantName(assistantId: string, vapiApiKey: string): Prom
   }
 
   try {
-    const response = await fetch(`https://api.vapi.ai/assistant/${assistantId}`, {
+    const response = await fetch(`https://api.vapi.ai/assistant/${encodeURIComponent(assistantId)}`, {
       method: "GET",
       headers: {
         "Authorization": `Bearer ${vapiApiKey}`,
